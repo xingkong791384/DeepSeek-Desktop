@@ -1,0 +1,69 @@
+name: Build Windows desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm type
+
+      - name: Build frontend
+        run: pnpm build
+
+      - name: Copy frontend into desktop shell
+        shell: pwsh
+        run: |
+          if (Test-Path desktop/app) { Remove-Item -Recurse -Force desktop/app }
+          Copy-Item -Recurse dist desktop/app
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Package Windows app
+        working-directory: desktop
+        run: npm run package
+
+      - name: Archive portable app
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
+          $name = "DeepSeek-Desktop-$version-win32-x64"
+          Compress-Archive -Path desktop/release/DeepSeek-win32-x64/* -DestinationPath "$name.zip"
+          Get-FileHash "$name.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $name.zip" } | Set-Content SHA256SUMS.txt
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeepSeek-Desktop-win32-x64
+          path: |
+            DeepSeek-Desktop-*-win32-x64.zip
+            SHA256SUMS.txt
+            README.md
+          if-no-files-found: error

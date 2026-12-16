@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Frontend build output
+dist/
+build/
+.cache/
+tmp/
+
+# Desktop shell inputs and build output (generated from dist/)
+desktop/app/
+desktop/release/
+desktop/*.log
+desktop/out/
+
+# Release archives and local artifacts
+*.zip
+*.7z
+*.exe
+!desktop/icon.ico
+SHA256SUMS.txt
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
