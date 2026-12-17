@@ -82,9 +82,22 @@
 }
 
 .personaBadgeEmoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 16px;
+  height: 16px;
   font-size: 14px;
   line-height: 1;
+}
+
+.personaBadgeImage {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  object-fit: cover;
 }
 
 .personaBadgeText {

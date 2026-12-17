@@ -237,6 +237,14 @@
   background: linear-gradient(145deg, rgba(77, 107, 254, 0.18), rgba(137, 98, 255, 0.12));
 }
 
+.avatarImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .cardBody {
   display: flex;
   flex: 1;
@@ -316,19 +324,25 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+.fieldHint {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 .emojiRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .emojiButton {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 9px;
@@ -355,24 +369,69 @@
   background: rgba(77, 107, 254, 0.1);
 }
 
-.emojiInput {
-  box-sizing: border-box;
-  width: 48px;
-  height: 30px;
-  margin-left: 2px;
-  padding: 0 4px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 9px;
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 17px;
-  text-align: center;
+.avatarFileInput {
+  display: none;
 }
 
-.emojiInput:focus {
-  outline: none;
+.avatarUpload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  margin-left: 0;
+  padding: 0 7px;
+  border: 1px dashed var(--dsw-alias-border-l3);
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.avatarUpload:hover {
   border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-brand-text);
+}
+
+.avatarUpload:focus-visible {
+  outline: 2px solid var(--dsw-alias-button-primary-fill);
+  outline-offset: 1px;
+}
+
+.avatarUploadSelected {
+  border-style: solid;
+  border-color: var(--dsw-alias-brand-primary);
+  background: rgba(77, 107, 254, 0.1);
+  color: var(--dsw-alias-brand-text);
+}
+
+.avatarUploadIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.avatarUploadImage {
+  display: block;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.avatarUploadLabel {
+  white-space: nowrap;
 }
 
 .input,
@@ -403,8 +462,7 @@
 }
 
 .input::placeholder,
-.textarea::placeholder,
-.emojiInput::placeholder {
+.textarea::placeholder {
   color: var(--dsw-alias-label-caption);
 }
 
@@ -471,8 +529,23 @@
     font-size: 21px;
   }
 
-  .emojiInput {
+  .emojiRow {
+    gap: 4px;
+  }
+
+  .avatarUpload {
     height: 36px;
-    width: 54px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .avatarUploadImage {
+    width: 26px;
+    height: 26px;
+  }
+
+  .fieldHint {
+    font-size: 12px;
+    line-height: 18px;
   }
 }

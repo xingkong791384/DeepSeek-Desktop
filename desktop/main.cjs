@@ -4,7 +4,13 @@ const account = require('./account.cjs')
 
 app.setName('DeepSeek')
 // Keep this clone's storage separate from any other DeepSeek tool on the machine.
-app.setPath('userData', path.join(app.getPath('appData'), 'DeepSeek Desktop'))
+const userDataOverride = process.env.DS_USER_DATA_DIR
+app.setPath(
+  'userData',
+  userDataOverride && path.isAbsolute(userDataOverride)
+    ? userDataOverride
+    : path.join(app.getPath('appData'), 'DeepSeek Desktop'),
+)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.setAppUserModelId('com.deepseek.desktop')
 
@@ -157,4 +163,3 @@ ipcMain.handle('desktop:open-external', (_event, url) => {
   }
   return false
 })
-

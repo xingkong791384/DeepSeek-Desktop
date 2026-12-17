@@ -103,7 +103,11 @@ export const Welcome = () => {
             onClick={() => openSettings('persona')}
           >
             <span className={styles.personaBadgeEmoji} aria-hidden="true">
-              {activePersona.emoji}
+              {activePersona.avatarImage ? (
+                <img className={styles.personaBadgeImage} src={activePersona.avatarImage} alt="" />
+              ) : (
+                activePersona.emoji
+              )}
             </span>
             <span className={styles.personaBadgeText}>
               {t('personaCurrentWithName', { name: activePersona.name })}

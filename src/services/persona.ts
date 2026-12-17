@@ -8,6 +8,8 @@ export type PersonaSelection = PersonaPresetId | 'custom'
 
 export type CustomPersona = {
   emoji: string
+  /** 用户上传的自定义头像（160×160 WebP data URL）；为空时使用 emoji。 */
+  avatarImage: string
   name: string
   tagline: string
   prompt: string
@@ -22,6 +24,7 @@ export type PersonaConfig = {
 export type ResolvedPersona = {
   id: PersonaSelection
   emoji: string
+  avatarImage: string
   name: string
   tagline: string
   prompt: string
@@ -36,14 +39,16 @@ export const PERSONA_LIMITS = {
   tagline: 80,
   prompt: 2000,
   emoji: 8,
+  avatarImage: 300_000,
 } as const
 
+/** 仅使用单码点 emoji；Windows 10 等字体可能把 ZWJ 组合（如 🧑‍🏫）拆成两个图形。 */
 export const PERSONA_EMOJIS = [
   '🦊',
   '🐱',
   '🐼',
   '🧙',
-  '🧑‍🏫',
+  '🎓',
   '💼',
   '🎨',
   '🚀',
@@ -117,8 +122,26 @@ const message = (locale: Locale, key: TextKey): string => MESSAGES[locale][key]
 export const clampPersonaText = (value: unknown, max: number): string =>
   typeof value === 'string' ? Array.from(value).slice(0, max).join('') : ''
 
+const LEGACY_PERSONA_EMOJIS: Record<string, string> = { '🧑‍🏫': '🎓' }
+
+/** 兼容 v1.1.1 的旧数据：把会被字体拆开的组合 emoji 映射为单码点 emoji。 */
+export const normalizePersonaEmoji = (value: unknown): string => {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (LEGACY_PERSONA_EMOJIS[text]) {
+    return LEGACY_PERSONA_EMOJIS[text]
+  }
+  const chars = Array.from(text)
+  return chars.length === 1 ? chars[0] : ''
+}
+
+export const isPersonaAvatarImage = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= PERSONA_LIMITS.avatarImage &&
+  /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+
 export const createDefaultCustomPersona = (locale: Locale): CustomPersona => ({
   emoji: '🦊',
+  avatarImage: '',
   name: message(locale, 'personaCustomSeedName'),
   tagline: message(locale, 'personaCustomSeedTagline'),
   prompt: message(locale, 'personaCustomSeedPrompt'),
@@ -142,7 +165,8 @@ export const normalizePersona = (raw: unknown, locale: Locale): PersonaConfig =>
   return {
     selection: validSelection,
     custom: {
-      emoji: clampPersonaText(custom.emoji, PERSONA_LIMITS.emoji) || defaults.emoji,
+      emoji: normalizePersonaEmoji(custom.emoji) || defaults.emoji,
+      avatarImage: isPersonaAvatarImage(custom.avatarImage) ? custom.avatarImage : '',
       name: clampPersonaText(custom.name, PERSONA_LIMITS.name),
       tagline: clampPersonaText(custom.tagline, PERSONA_LIMITS.tagline),
       prompt: clampPersonaText(custom.prompt, PERSONA_LIMITS.prompt),
@@ -155,6 +179,7 @@ export const getPersonaPreset = (id: PersonaPresetId, locale: Locale): ResolvedP
   return {
     id,
     emoji: meta.emoji,
+    avatarImage: '',
     name: message(locale, meta.nameKey),
     tagline: message(locale, meta.taglineKey),
     prompt: meta.promptKey ? message(locale, meta.promptKey) : '',
@@ -173,7 +198,8 @@ export const resolvePersona = (config: PersonaConfig, locale: Locale): ResolvedP
   const prompt = config.custom.prompt.trim()
   return {
     id: 'custom',
-    emoji: config.custom.emoji.trim() || '🦊',
+    emoji: normalizePersonaEmoji(config.custom.emoji) || '🦊',
+    avatarImage: isPersonaAvatarImage(config.custom.avatarImage) ? config.custom.avatarImage : '',
     name: name || message(locale, 'personaCustomFallbackName'),
     tagline: config.custom.tagline.trim() || message(locale, 'personaCustomCardDescription'),
     prompt,

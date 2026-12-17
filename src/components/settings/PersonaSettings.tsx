@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ChangeEvent } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   clampPersonaText,
@@ -12,9 +12,68 @@ import {
   type PersonaSelection,
 } from '../../services/persona.js'
 import { setPersona, useSettings } from '../../services/settings.js'
-import { IconCheckOutline16 } from '../base/icons.js'
+import { IconCheckOutline16, IconUploadOutline14 } from '../base/icons.js'
 import { showToast } from '../base/toastState.js'
 import styles from './PersonaSettings.module.css'
+
+const AVATAR_SIZE = 160
+const AVATAR_MAX_BYTES = 10 * 1024 * 1024
+const AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+
+/** 把用户图片居中裁成方形并压成 160×160 WebP，保存为体积很小的 data URL。 */
+const readAvatarImage = async (file: File): Promise<string> => {
+  if (!AVATAR_TYPES.has(file.type) || file.size > AVATAR_MAX_BYTES) {
+    throw new Error('invalid avatar file')
+  }
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error('avatar decode timeout')), 15000)
+      image.onload = () => {
+        window.clearTimeout(timer)
+        resolve()
+      }
+      image.onerror = () => {
+        window.clearTimeout(timer)
+        reject(new Error('avatar decode failed'))
+      }
+      image.src = objectUrl
+    })
+    if (!image.naturalWidth || !image.naturalHeight) {
+      throw new Error('empty avatar image')
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = AVATAR_SIZE
+    canvas.height = AVATAR_SIZE
+    const context = canvas.getContext('2d')
+    if (!context) {
+      throw new Error('canvas unavailable')
+    }
+    const scale = Math.max(AVATAR_SIZE / image.naturalWidth, AVATAR_SIZE / image.naturalHeight)
+    const width = image.naturalWidth * scale
+    const height = image.naturalHeight * scale
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(
+      image,
+      (AVATAR_SIZE - width) / 2,
+      (AVATAR_SIZE - height) / 2,
+      width,
+      height
+    )
+    const dataUrl = canvas.toDataURL('image/webp', 0.86)
+    if (
+      !dataUrl.startsWith('data:image/webp;base64,') ||
+      dataUrl.length > PERSONA_LIMITS.avatarImage
+    ) {
+      throw new Error('avatar encoding failed')
+    }
+    return dataUrl
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
 
 /**
  * 人设角色页：预设人设卡片 + 自定义人格编辑。所有修改即时写入本机设置，
@@ -29,13 +88,16 @@ export const PersonaSettings = () => {
   const custom = persona.custom
   const promptLength = Array.from(custom.prompt).length
   const editorRef = useRef<HTMLElement>(null)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const revealEditor = () => {
     editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
 
   useEffect(() => {
-    if (!isCustom) return
+    if (!isCustom) {
+      return
+    }
     const frame = requestAnimationFrame(revealEditor)
     return () => cancelAnimationFrame(frame)
   }, [isCustom])
@@ -52,6 +114,19 @@ export const PersonaSettings = () => {
   const resetPersona = () => {
     setPersona({ ...useSettings.getState().persona, selection: 'default' })
     showToast({ key: 'personaResetToast' })
+  }
+
+  const handleAvatarFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) {
+      return
+    }
+    try {
+      updateCustom({ avatarImage: await readAvatarImage(file) })
+    } catch {
+      showToast({ key: 'personaAvatarInvalid' })
+    }
   }
 
   return (
@@ -73,7 +148,11 @@ export const PersonaSettings = () => {
 
       <section className={styles.preview} aria-label={t('personaCurrent')}>
         <span className={styles.previewEmoji} aria-hidden="true">
-          {resolved.emoji}
+          {resolved.avatarImage ? (
+            <img className={styles.avatarImage} src={resolved.avatarImage} alt="" />
+          ) : (
+            resolved.emoji
+          )}
         </span>
         <div className={styles.previewText}>
           <div className={styles.previewLabel}>{t('personaCurrent')}</div>
@@ -134,11 +213,17 @@ export const PersonaSettings = () => {
           className={clsx(styles.card, styles.customCard, isCustom && styles.cardSelected)}
           onClick={() => {
             selectPersona('custom')
-            if (isCustom) revealEditor()
+            if (isCustom) {
+              revealEditor()
+            }
           }}
         >
           <span className={clsx(styles.cardEmoji, styles.customEmoji)} aria-hidden="true">
-            {custom.emoji || '✨'}
+            {custom.avatarImage ? (
+              <img className={styles.avatarImage} src={custom.avatarImage} alt="" />
+            ) : (
+              custom.emoji || '✨'
+            )}
           </span>
           <span className={styles.cardBody}>
             <span className={styles.cardName}>{t('personaCustomCardTitle')}</span>
@@ -173,24 +258,42 @@ export const PersonaSettings = () => {
                     styles.emojiButton,
                     custom.emoji === emoji && styles.emojiSelected
                   )}
-                  onClick={() => updateCustom({ emoji })}
+                  onClick={() => updateCustom({ emoji, avatarImage: '' })}
                 >
                   {emoji}
                 </button>
               ))}
               <input
-                type="text"
-                className={styles.emojiInput}
-                aria-label={t('personaEmoji')}
-                value={custom.emoji}
-                maxLength={PERSONA_LIMITS.emoji * 2}
-                spellCheck={false}
-                placeholder="✨"
-                onChange={(event) =>
-                  updateCustom({ emoji: clampPersonaText(event.target.value, PERSONA_LIMITS.emoji) })
-                }
+                ref={avatarInputRef}
+                type="file"
+                className={styles.avatarFileInput}
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => {
+                  void handleAvatarFile(event)
+                }}
               />
+              <button
+                type="button"
+                className={clsx(styles.avatarUpload, custom.avatarImage && styles.avatarUploadSelected)}
+                aria-label={t('personaAvatarUpload')}
+                title={t('personaAvatarHint')}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                {custom.avatarImage ? (
+                  <img className={styles.avatarUploadImage} src={custom.avatarImage} alt="" />
+                ) : (
+                  <span className={styles.avatarUploadIcon} aria-hidden="true">
+                    <IconUploadOutline14 />
+                  </span>
+                )}
+                <span className={styles.avatarUploadLabel}>
+                  {custom.avatarImage ? t('personaAvatarReplace') : t('personaAvatarUpload')}
+                </span>
+              </button>
             </div>
+            <span className={styles.fieldHint}>{t('personaAvatarHint')}</span>
           </div>
 
           <label className={styles.field}>
